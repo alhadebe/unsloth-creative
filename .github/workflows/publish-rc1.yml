@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Publish v0.1.0-rc.1 candidate
+on:
+  push:
+    branches: [release/v0.1.0-rc.1]
+    paths: ['.github/workflows/publish-rc1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-unsloth-creative-rc1
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/release/v0.1.0-rc.1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+    env:
+      UPSTREAM_IMAGE: unsloth/unsloth@sha256:e2ad16c9b0dbc9edb764c89f022641758589f84445c016850051b778a6c02987
+      UPSTREAM_COMMIT: 2131d1af1166610c0b9cca343802efc56b03f78d
+      IMAGE_TAG: unsloth-creative:candidate
+      REMOTE_IMAGE: ghcr.io/alhadebe/unsloth-creative:v0.1.0-rc.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reclaim disk on ephemeral runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/julia* /opt/microsoft /usr/share/miniconda /opt/az /usr/local/share/boost || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
+      - name: Build against tested immutable base
+        run: bash scripts/build.sh
+      - name: CPU startup and feature-policy smoke test
+        run: bash scripts/smoke-test.sh
+      - name: Collect source and dependency provenance
+        run: |
+          set -euo pipefail
+          git archive --format=tar.gz --prefix=unsloth-creative/ HEAD > .generated/overlay-source.tar.gz
+          docker image inspect "$IMAGE_TAG" --format '{{json .Config.Labels}}' > .generated/image-labels.json
+          docker run --rm --entrypoint /bin/sh "$IMAGE_TAG" -c 'dpkg-query -W' > .generated/os-packages.txt
+          docker run --rm --entrypoint /bin/sh "$IMAGE_TAG" -c '
+            set -e
+            for python in /opt/unsloth-venv/bin/python /opt/unsloth-studio-app/unsloth_studio/bin/python /opt/unsloth-studio/unsloth_studio/bin/python; do
+              if [ -x "$python" ]; then
+                echo "=== $python ==="
+                "$python" -m pip list --format=freeze 2>/dev/null || "$python" -c "import importlib.metadata as m; print(chr(10).join(sorted(d.metadata.get(chr(78)+chr(97)+chr(109)+chr(101), chr(63))+chr(61)+chr(61)+d.version for d in m.distributions())))"
+              fi
+            done' > .generated/python-packages.txt
+          cp LICENSE LICENSE.Apache-2.0 NOTICE NOTICE.upstream RELEASE-CANDIDATE.md .generated/
+          cat .generated/build-info.json >> "$GITHUB_STEP_SUMMARY"
+          printf '\nCorresponding overlay source: https://github.com/alhadebe/unsloth-creative/tree/%s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save candidate provenance and overlay corresponding source
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc1-source-and-inventory
+          path: |
+            .generated/build-info.json
+            .generated/image-labels.json
+            .generated/os-packages.txt
+            .generated/python-packages.txt
+            .generated/overlay-source.tar.gz
+            .generated/LICENSE
+            .generated/LICENSE.Apache-2.0
+            .generated/NOTICE
+            .generated/NOTICE.upstream
+            .generated/RELEASE-CANDIDATE.md
+          retention-days: 90
+          if-no-files-found: error
+      - name: Publish only the versioned RC to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          if docker manifest inspect "$REMOTE_IMAGE" >/dev/null 2>&1; then
+            echo "Refusing to overwrite an existing RC tag: $REMOTE_IMAGE" >&2
+            exit 1
+          fi
+          docker tag "$IMAGE_TAG" "$REMOTE_IMAGE"
+          docker push "$REMOTE_IMAGE" | tee .generated/ghcr-push.txt
+          docker buildx imagetools inspect "$REMOTE_IMAGE" | tee .generated/ghcr-manifest.txt
+          digest="$(awk '/^Digest:/ && !found {print $2; found=1}' .generated/ghcr-manifest.txt)"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf '\nPublished: %s\nImmutable digest: %s\n' "$REMOTE_IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save published manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc1-published-manifest
+          path: |
+            .generated/ghcr-manifest.txt
+            .generated/ghcr-push.txt
+          if-no-files-found: error
