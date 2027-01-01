@@ -1,0 +1,37 @@
+name: Docker candidate (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_image:
+        description: Official Docker Hub base tag or digest
+        default: unsloth/unsloth:studio
+        type: string
+      upstream_commit:
+        description: Exact source SHA, only needed if image lacks a Git revision label
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      UPSTREAM_IMAGE: ${{ inputs.upstream_image }}
+      UPSTREAM_COMMIT: ${{ inputs.upstream_commit }}
+      IMAGE_TAG: unsloth-creative:candidate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check available build space
+        run: df -h
+      - name: Build from upstream
+        run: bash scripts/build.sh
+      - name: CPU startup smoke test
+        run: bash scripts/smoke-test.sh
+      - name: Record exact upstream and overlay sources
+        run: cat .generated/build-info.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Save candidate provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-build-info
+          path: .generated/build-info.json

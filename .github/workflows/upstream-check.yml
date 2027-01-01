@@ -1,0 +1,20 @@
+name: Upstream drift check
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check current upstream HEAD
+        run: |
+          source upstream.lock
+          revision="$(git ls-remote "$UPSTREAM_REPOSITORY" HEAD | awk '{print $1}')"
+          echo "Checking upstream $revision"
+          bash scripts/fetch_upstream.sh "$revision" "$RUNNER_TEMP/upstream"
+          python3 scripts/apply_overlay.py "$RUNNER_TEMP/upstream" --check
+          printf 'Upstream source anchors matched at %s\n' "$revision" >> "$GITHUB_STEP_SUMMARY"
