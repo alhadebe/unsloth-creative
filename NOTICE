@@ -1,0 +1,14 @@
+Unsloth Creative — unofficial distribution, not affiliated with Unsloth AI.
+Built by the Unsloth team.
+Copyright 2026-Present the Unsloth team.
+Licensed under Apache 2.0 and the GNU AGPLv3.
+
+Upstream source and licenses: https://github.com/unslothai/unsloth
+Corresponding overlay and build scripts: https://github.com/alhadebe/unsloth-creative
+Exact base image digest, upstream commit and overlay revision are recorded
+at /usr/share/unsloth-creative/build-info.json in each image.
+
+The Unsloth name and logo are upstream trademarks. Attribution is retained;
+this project does not claim endorsement. See NOTICE.upstream for the original
+Docker distribution notices. The first candidate keeps all upstream packages,
+including the Jupyter attribution assets; it does not start Jupyter services.

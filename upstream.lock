@@ -1,0 +1,5 @@
+# Source revision inspected and used by the overlay-validation workflow.
+# The actual Docker image's revision and digest are locked per build in build-info.json.
+UPSTREAM_REPOSITORY=https://github.com/unslothai/unsloth.git
+BASELINE_COMMIT=3b77f9596c3d6af350a72172f8fdea0e79453a6e
+TRACK_IMAGE=unsloth/unsloth:studio

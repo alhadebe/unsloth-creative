@@ -1,0 +1,15 @@
+*
+!docker/
+!docker/**
+!scripts/
+!scripts/apply_overlay.py
+!overlay/
+!overlay/**
+!NOTICE
+!NOTICE.upstream
+!LICENSE
+!LICENSE.Apache-2.0
+!.generated/
+!.generated/upstream-files.sha256
+!.generated/build-info.json
+**/__pycache__
