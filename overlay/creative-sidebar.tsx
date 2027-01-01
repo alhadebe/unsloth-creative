@@ -81,7 +81,7 @@ export function CreativeSidebar() {
             </SidebarMenuItem>
           </SidebarMenu>
           <p className="px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            Unofficial edition. Built by the Unsloth team. Copyright 2026-Present the Unsloth team. Apache 2.0 and GNU AGPLv3.
+            Unofficial edition. Built by the Unsloth team. Copyright 2026-Present the Unsloth team. Licensed under Apache 2.0 and the GNU AGPLv3.
           </p>
         </SidebarFooter>
       </Sidebar>
