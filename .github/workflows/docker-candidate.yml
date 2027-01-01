@@ -1,5 +1,7 @@
 name: Docker candidate (manual)
 on:
+  push:
+    branches: [build/v0.1.0-candidate]
   workflow_dispatch:
     inputs:
       upstream_image:
@@ -15,15 +17,19 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       UPSTREAM_IMAGE: ${{ inputs.upstream_image }}
       UPSTREAM_COMMIT: ${{ inputs.upstream_commit }}
       IMAGE_TAG: unsloth-creative:candidate
     steps:
       - uses: actions/checkout@v4
-      - name: Check available build space
-        run: df -h
+      - name: Reclaim disk on ephemeral GitHub-hosted runner
+        run: |
+          # Match upstream's large-image build approach; no user data on this runner.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/julia* /opt/microsoft /usr/share/miniconda /opt/az /usr/local/share/boost || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
       - name: Build from upstream
         run: bash scripts/build.sh
       - name: CPU startup smoke test
